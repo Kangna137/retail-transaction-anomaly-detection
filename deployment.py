@@ -1,4 +1,6 @@
 
+import hashlib
+
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -79,6 +81,11 @@ required_columns = [
 
 
 if uploaded_file is not None:
+    file_signature = hashlib.sha256(uploaded_file.getvalue()).hexdigest()
+    if st.session_state.get("uploaded_file_signature") != file_signature:
+        st.session_state.pop("results", None)
+        st.session_state.pop("anomalies", None)
+        st.session_state["uploaded_file_signature"] = file_signature
 
     try:
 
@@ -244,10 +251,14 @@ if uploaded_file is not None:
 
                 # Fallback for products not present during training
                 global_median = float(product_medians.median())
+                if not np.isfinite(global_median) or global_median <= 0:
+                    st.error("The saved product reference prices are invalid.")
+                    st.stop()
 
-                reference_prices = reference_prices.fillna(
-                    global_median
-                )
+                reference_prices = reference_prices.fillna(global_median)
+                if (reference_prices <= 0).any() or not np.isfinite(reference_prices).all():
+                    st.error("Valid positive reference prices are required to calculate price deviation.")
+                    st.stop()
 
                 cleaned_data["PriceDeviation"] = (
                     (cleaned_data["UnitPrice"] - reference_prices)
@@ -452,6 +463,9 @@ if uploaded_file is not None:
 
 
 else:
+    st.session_state.pop("uploaded_file_signature", None)
+    st.session_state.pop("results", None)
+    st.session_state.pop("anomalies", None)
 
     st.info(
         "Please upload a CSV or Excel transaction file to begin."
