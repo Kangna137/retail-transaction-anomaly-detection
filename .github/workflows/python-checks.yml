@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  syntax:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -19,7 +19,27 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
       - name: Install dependencies
         run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
       - name: Compile application
         run: python -m compileall -q deployment.py
+      - name: Validate saved model artifacts
+        run: |
+          python - <<'PY'
+          import joblib
+          import numpy as np
+
+          model = joblib.load("anomaly_detection.pkl")
+          medians = joblib.load("product_medians.pkl")
+
+          assert getattr(model, "n_features_in_", None) == 5, (
+              "Expected the Isolation Forest model to use five features."
+          )
+          values = np.asarray(medians, dtype=float)
+          assert values.size > 0, "Product reference prices are empty."
+          assert np.isfinite(values).all(), "Product reference prices contain invalid values."
+          assert (values > 0).all(), "Product reference prices must be positive."
+          print("Model and product reference prices validated.")
+          PY
