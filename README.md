@@ -95,3 +95,9 @@ The repository has an automated GitHub Actions workflow that compiles deployment
 ## Responsible interpretation
 
 This tool is intended to help analysts prioritize unusual records for review. It should not automatically label transactions as fraudulent or make financial decisions without human validation.
+
+## Security and data handling
+
+- The application loads the repository's serialized scikit-learn model and product-median reference file with `joblib.load`. Only use model artifacts from a trusted source: loading an untrusted pickle/joblib file can execute arbitrary code.
+- Uploaded transaction files are processed in the Streamlit session. Do not upload confidential customer or payment data to a deployment unless its access controls, retention behavior, and privacy requirements have been reviewed.
+- The app does not provide user authentication or per-user authorization. Add platform authentication and appropriate data isolation before using it for multiple users or sensitive business data.
